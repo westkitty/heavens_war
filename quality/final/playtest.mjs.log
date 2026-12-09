@@ -1,0 +1,42 @@
+[test] loading…
+[test] game ready
+[test] after start: {"phase":"running","mode":"battle","ints":84,"frigs":26}
+[test] shot: 02-observatory
+[test] after G: command
+[test] shot: 03-command
+[test] anchor moved 1519u
+[test] lance cooldown active: 30
+[test] shot: 04-cinematic
+[test] shot: 05-city
+[test] city: {"buildings":450,"hasColor":true,"emissive":3.2}
+[test] === driving battle to victory ===
+[test] t=43 city=1000 eFlag=12000 pFlag=11500 e=190 p=110 running
+[test] t=57 city=1000 eFlag=12000 pFlag=11500 e=190 p=110 running
+[test] t=71 city=1000 eFlag=12000 pFlag=11500 e=172 p=163 running
+[test] t=85 city=1000 eFlag=12000 pFlag=11500 e=94 p=156 running
+[test] t=99 city=1000 eFlag=12000 pFlag=11500 e=129 p=83 running
+[test] t=113 city=997 eFlag=12000 pFlag=11500 e=107 p=69 running
+[test] t=127 city=991 eFlag=12000 pFlag=11500 e=98 p=69 running
+[test] t=141 city=764 eFlag=9516 pFlag=7784 e=95 p=125 running
+[test] t=155 city=764 eFlag=632 pFlag=7784 e=81 p=119 running
+[test] t=169 city=764 eFlag=0 pFlag=7784 e=81 p=119 running
+[test] t=183 city=764 eFlag=0 pFlag=7784 e=86 p=101 victory
+[test] samples: [{"t":43,"city":1000,"eF":12000,"pF":11500,"e":190,"p":110,"ph":"running"},{"t":57,"city":1000,"eF":12000,"pF":11500,"e":190,"p":110,"ph":"running"},{"t":71,"city":1000,"eF":12000,"pF":11500,"e":172,"p":163,"ph":"running"}] … [{"t":169,"city":765,"eF":0,"pF":7785,"e":81,"p":119,"ph":"running"},{"t":183,"city":765,"eF":0,"pF":7785,"e":86,"p":101,"ph":"victory"}]
+[test] battle ended: victory
+[test] shot: 06-victory
+[test] === verifying defeat path (fleet retreats, city falls) ===
+[test] retreat t=14 city=1000 eFlag=12000 pFlag=11500 running
+[test] retreat t=83 city=1000 eFlag=12000 pFlag=11500 running
+[test] retreat t=154 city=450 eFlag=12000 pFlag=11500 running
+[test] retreat battle ended: defeat
+[test] shot: 07-defeat-end
+[test] === sandbox break-apart cascade ===
+[test] shot: 08-fracture
+[test] debris after breakup: 367
+[test] shot: 09-breakup
+[test] debris during reentry: 367
+[test] shot: 10-reentry
+[test] shot: 11-cascade-over-city
+[test] debris after long reentry: 269
+[test] ==== RESULT ====
+[test] PASS — battle start, orders, formations, abilities, cameras, victory, defeat, sandbox and the debris cascade all verified

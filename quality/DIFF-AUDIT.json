@@ -1,0 +1,37 @@
+{
+  "modifiedPreexisting": [
+    "index.html",
+    "package.json",
+    "playtest.mjs",
+    "refinement-check.mjs",
+    "src/audio.js",
+    "src/battle.js",
+    "src/camera.js",
+    "src/main.js",
+    "src/refinement.js",
+    "src/world.js"
+  ],
+  "newAuthorized": [
+    "ASSETS.md",
+    "README.md",
+    "THIRD-PARTY-NOTICES.md",
+    "observatory.css",
+    "scripts/build.mjs",
+    "scripts/check.mjs",
+    "scripts/qa.mjs",
+    "scripts/release-check.mjs",
+    "scripts/serve.mjs",
+    "src/boot.js",
+    "src/observatory.js",
+    "src/preferences.js",
+    "src/record.js",
+    "src/session.js",
+    "src/terrain-sampling.js",
+    "tests/observatory.test.mjs",
+    "tests/unit.test.mjs"
+  ],
+  "baselineArchiveMismatch": [],
+  "deletedPreexisting": [],
+  "oldDeliveryArchive": "preserved; not overwritten",
+  "git": "unavailable: workspace has no .git, remote, branch or HEAD"
+}

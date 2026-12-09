@@ -1,0 +1,16 @@
+{
+  "audio": {
+    "ready": true,
+    "default": 0.25,
+    "output": 0.25,
+    "afterUnmute": 0.25
+  },
+  "hull": {
+    "attached": true,
+    "plumes": true,
+    "environment": true,
+    "killTotal": 0
+  },
+  "volumeSlider": 0.4000000059604645,
+  "errors": []
+}

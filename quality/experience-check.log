@@ -1,0 +1,33 @@
+[observatory] preferences persisted; range ownership and modal/pause restoration verified {
+  quality: { setting: 'low', pixelRatio: 0.75, bloom: false },
+  motion: true
+}
+[observatory] physics -> ground collision -> localized evidence {
+  count: 1,
+  hp: 997.730681584542,
+  sum: 997.7306815845419,
+  sectors: [ 0.9863840895072523, 1, 1, 1, 1, 1 ]
+}
+[observatory] localized loss, visible blackout, live record, inspection/return and quiet mode verified {
+  before: 997.730681584542,
+  outside: 997.730681584542,
+  hp: 734.5393929354561,
+  sum: 734.5393929354561,
+  sectors: [ 0, 0.40723635761273747, 1, 1, 1, 1 ],
+  colorMin: 0.03774478659033775,
+  colorMax: 1.2570598125457764,
+  events: [
+    'grid',  'grid',
+    'grid',  'grid',
+    'grid',  'grid',
+    'watch'
+  ]
+}
+[observatory] restart clears scheduled effects { queued: 14, remaining: 0, hp: 1000 }
+[observatory] terrain actual-vertex agreement and measured CPU timings (software runtime, not FPS) {
+  maxError: 0.0000456792999159461,
+  sampled: { ms: 0.8000000007450581, sink: 1104816.634883162 },
+  analytic: { ms: 23.800000000745058, sink: 1103968.0659344434 }
+}
+[observatory] WebGL context recovery UI and retained settings verified 
+[observatory] PASS No browser errors. All new production paths verified.

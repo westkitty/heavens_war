@@ -1,0 +1,7 @@
+{
+  "revision": "sha256:8e5b05c8ca7d75ec5e03f7074ae379f27c6479f903658d2228619e81009058be",
+  "files": 32,
+  "network": "local origin only",
+  "smoke": "PASS",
+  "browserErrors": []
+}

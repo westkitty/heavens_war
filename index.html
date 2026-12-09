@@ -1,41 +1,269 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#142d28">
-  <title>Project Template · Static Starter</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./app.js" defer></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THE HEAVENS ARE AT WAR</title>
+<style>
+  :root {
+    --cyan: #7fe4ff; --gold: #ffd98a; --red: #ff6a55; --dim: #8fa3c0;
+    --panel: rgba(8, 12, 22, 0.72); --line: rgba(127, 228, 255, 0.28);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04060c; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #dfe9ff; }
+  #app { position: fixed; inset: 0; }
+  canvas#view { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; z-index: 40; }
+  .hidden { display: none !important; }
+
+  /* ---------- title ---------- */
+  #titleScreen {
+    background: radial-gradient(ellipse at 50% 42%, rgba(10, 16, 34, 0.30) 0%, rgba(3, 5, 10, 0.86) 78%);
+    z-index: 60; pointer-events: none;
+  }
+  #titleScreen .btn, #titleScreen .controlsCard { pointer-events: auto; }
+  #resultScreen { pointer-events: none; }
+  #resultScreen .btnRow { pointer-events: auto; }
+  #titleScreen .kicker { letter-spacing: 0.55em; font-size: 13px; color: var(--gold); opacity: 0.85; margin-bottom: 18px; text-transform: uppercase; }
+  #titleScreen h1 {
+    font-size: clamp(40px, 7.4vw, 104px); font-weight: 800; letter-spacing: 0.16em;
+    text-align: center; line-height: 1.04; text-transform: uppercase;
+    background: linear-gradient(180deg, #ffffff 8%, #ffe9b8 38%, #ffb46a 72%, #ff6a55 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 26px rgba(255, 170, 90, 0.35));
+  }
+  #titleScreen .sub { margin-top: 20px; color: var(--dim); letter-spacing: 0.34em; font-size: clamp(10px, 1.4vw, 15px); text-transform: uppercase; text-align: center; padding: 0 20px; }
+  #titleScreen .flavor { margin-top: 26px; max-width: 640px; text-align: center; color: #9fb2d4; font-size: 14px; line-height: 1.7; font-style: italic; padding: 0 24px; }
+  .btnRow { display: flex; gap: 18px; margin-top: 44px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    pointer-events: auto; cursor: pointer; padding: 15px 42px; letter-spacing: 0.3em; font-size: 14px;
+    text-transform: uppercase; color: #061018; background: linear-gradient(180deg, #aef0ff, #5ec6e8);
+    border: none; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+    font-weight: 700; transition: transform .15s, filter .15s;
+  }
+  .btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+  .btn.alt { background: linear-gradient(180deg, #ffe6b0, #e8a95c); }
+  .btn.ghost { background: transparent; color: var(--cyan); border: 1px solid var(--line); clip-path: none; }
+  .controlsCard {
+    margin-top: 46px; background: var(--panel); border: 1px solid var(--line); padding: 18px 30px;
+    display: grid; grid-template-columns: auto auto; gap: 6px 28px; font-size: 12.5px; color: #a9bcd9;
+    letter-spacing: 0.06em; backdrop-filter: blur(6px);
+  }
+  .controlsCard b { color: var(--gold); font-weight: 600; letter-spacing: 0.12em; }
+  #loadTag { position: absolute; bottom: 26px; letter-spacing: 0.4em; font-size: 11px; color: #5f7292; text-transform: uppercase; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; inset: 0; pointer-events: none; z-index: 30; opacity: 0; transition: opacity .6s; }
+  #hud.on { opacity: 1; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(5px); }
+
+  #objectives { position: absolute; top: 16px; left: 16px; width: 300px; padding: 12px 14px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+  .objRow { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
+  .objRow .lbl { width: 128px; font-size: 10.5px; letter-spacing: 0.14em; color: var(--dim); text-transform: uppercase; }
+  .bar { flex: 1; height: 9px; background: rgba(255,255,255,0.08); position: relative; overflow: hidden; }
+  .bar > i { position: absolute; inset: 0; transform-origin: left; display: block; }
+  .bar.enemy > i { background: linear-gradient(90deg, #ff5a44, #ff9a6a); }
+  .bar.ally > i { background: linear-gradient(90deg, #4ec6ff, #a8f0ff); }
+  .bar.city > i { background: linear-gradient(90deg, #f0b45c, #ffe6a8); }
+  .objRow .val { width: 44px; text-align: right; font-size: 11px; color: #cfe0ff; font-variant-numeric: tabular-nums; }
+  #objTitle { font-size: 10px; letter-spacing: 0.4em; color: var(--gold); text-transform: uppercase; margin-bottom: 4px; }
+
+  #announce {
+    position: absolute; top: 13%; left: 50%; transform: translateX(-50%); text-align: center;
+    font-size: clamp(14px, 2vw, 27px); font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase;
+    color: #fff; text-shadow: 0 0 30px rgba(255, 160, 80, 0.65); opacity: 0; transition: opacity .4s;
+    max-width: 92vw; white-space: nowrap; padding: 0 12px;
+  }
+  #announce.on { opacity: 1; }
+
+  #commandBar {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; align-items: stretch; pointer-events: auto;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); padding: 9px 14px; min-width: 128px;
+    cursor: pointer; position: relative; overflow: hidden; transition: border-color .15s, background .15s;
+    text-align: center;
+  }
+  .card:hover { border-color: rgba(127,228,255,0.7); }
+  .card.sel { border-color: var(--cyan); background: rgba(30, 70, 100, 0.55); box-shadow: 0 0 18px rgba(90, 200, 255, 0.25) inset; }
+  .card .key { position: absolute; top: 3px; left: 6px; font-size: 10px; color: var(--gold); font-weight: 700; }
+  .card .nm { font-size: 10.5px; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; }
+  .card .ct { font-size: 21px; font-weight: 700; color: #eaf6ff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .ability { min-width: 96px; }
+  .ability .cd {
+    position: absolute; left: 0; right: 0; bottom: 0; background: rgba(120, 220, 255, 0.22);
+    transform-origin: bottom; transition: height .1s linear; height: 0%;
+  }
+  .ability.ready .ct { color: var(--gold); }
+  #formationTag { position: absolute; bottom: 108px; left: 50%; transform: translateX(-50%); font-size: 11px; letter-spacing: 0.3em; color: var(--cyan); text-transform: uppercase; opacity: 0.9; }
+
+  #log { position: absolute; right: 16px; top: 16px; width: 320px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+  .logLine {
+    background: var(--panel); border-right: 3px solid var(--cyan); padding: 6px 12px; font-size: 12px;
+    letter-spacing: 0.08em; color: #c6d6f2; animation: slideIn .3s ease; max-width: 100%;
+  }
+  .logLine.warn { border-color: var(--gold); color: #ffe2b0; }
+  .logLine.bad { border-color: var(--red); color: #ffb3a8; }
+  .logLine.good { border-color: #6dff9e; color: #b9ffd6; }
+  .logLine.title { border-color: #fff; color: #fff; letter-spacing: 0.2em; font-weight: 700; }
+  @keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  #radarWrap { position: absolute; left: 16px; bottom: 14px; padding: 8px; }
+  #radar { display: block; }
+  .radarLbl { font-size: 9px; letter-spacing: 0.3em; color: var(--dim); text-align: center; margin-top: 4px; text-transform: uppercase; }
+
+  #statusLine {
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; letter-spacing: 0.24em; color: var(--dim); text-transform: uppercase; text-align: center;
+  }
+  #statusLine b { color: var(--gold); font-weight: 600; }
+  #hint {
+    position: absolute; bottom: 118px; right: 16px; font-size: 10.5px; color: #7186a8; letter-spacing: 0.1em;
+    text-align: right; line-height: 1.8;
+  }
+  #hint b { color: var(--cyan); font-weight: 600; }
+
+  /* letterbox for cinematic */
+  .lbar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 20; transition: height .8s cubic-bezier(.6,0,.3,1); pointer-events: none; }
+  #lbarTop { top: 0; } #lbarBot { bottom: 0; }
+  body.cine .lbar { height: 7.5vh; }
+  #cineTag { position: absolute; top: 24px; right: 26px; font-size: 10px; letter-spacing: 0.5em; color: rgba(255,255,255,0.65); z-index: 22; opacity: 0; transition: opacity .5s; text-transform: uppercase; }
+  body.cine #cineTag { opacity: 1; }
+
+  /* ---------- result ---------- */
+  #resultScreen { z-index: 55; background: radial-gradient(ellipse at center, rgba(6,10,20,0.55), rgba(2,4,8,0.92)); }
+  #resultScreen h2 { font-size: clamp(44px, 8vw, 110px); font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; }
+  #resultScreen h2.win { background: linear-gradient(180deg, #fff, #ffe9a8, #ffb46a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 30px rgba(255,200,120,0.5)); }
+  #resultScreen h2.lose { background: linear-gradient(180deg, #fff, #ff9a8a, #ff4a3a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 30px rgba(255,80,60,0.45)); }
+  #resultReason { margin-top: 14px; letter-spacing: 0.3em; color: var(--dim); font-size: 14px; text-transform: uppercase; }
+  #resultStats { margin-top: 26px; display: flex; gap: 36px; font-size: 13px; color: #a9bcd9; letter-spacing: 0.1em; }
+  #resultStats b { display: block; font-size: 24px; color: #fff; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- sandbox ---------- */
+  #sandboxPanel {
+    position: absolute; right: 16px; bottom: 14px; padding: 12px 14px; width: 250px;
+    pointer-events: auto; display: none; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  }
+  #sandboxPanel.on { display: block; }
+  #sandboxPanel .sbTitle { font-size: 10px; letter-spacing: 0.34em; color: var(--gold); margin-bottom: 8px; text-transform: uppercase; }
+  .sbGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sbBtn {
+    pointer-events: auto; cursor: pointer; background: rgba(40, 70, 100, 0.5); border: 1px solid var(--line);
+    color: #cfe6ff; font-size: 10px; letter-spacing: 0.1em; padding: 8px 6px; text-transform: uppercase; transition: background .15s;
+  }
+  .sbBtn:hover { background: rgba(80, 140, 190, 0.55); }
+  .sbBtn.red { border-color: rgba(255,106,85,0.4); color: #ffc4bb; }
+  .sbBtn.wide { grid-column: 1 / -1; }
+  .sbBtn.gold { border-color: rgba(255,217,138,0.5); color: var(--gold); }
+
+  #paused { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 38; background: rgba(3,5,10,0.4); font-size: 30px; letter-spacing: 0.5em; color: #fff; text-transform: uppercase; }
+  #paused.on { display: flex; }
+</style>
+<link rel="stylesheet" href="./finish-ui.css">
+<link rel="stylesheet" href="./observatory.css">
 </head>
 <body>
-  <a class="skip-link" href="#content">Skip to content</a>
-  <main id="content" tabindex="-1">
-    <header class="hero">
-      <div class="container">
-        <p class="eyebrow">Static starter preview</p>
-        <h1>&lt;PROJECT_NAME&gt;</h1>
-        <p class="purpose">&lt;PROJECT_PURPOSE&gt;</p>
-        <a class="setup-link" href="#setup">Go to setup checklist <span aria-hidden="true">↓</span></a>
+<div id="app">
+  <canvas id="view"></canvas>
+
+  <div class="lbar" id="lbarTop"></div>
+  <div class="lbar" id="lbarBot"></div>
+  <div id="cineTag">CINEMATIC DIRECTOR</div>
+
+  <div id="hud">
+    <div id="objectives" class="panel">
+      <div id="objTitle">Theater Objectives</div>
+      <div class="objRow"><span class="lbl">The Adversary</span><span class="bar enemy"><i id="barEnemy"></i></span><span class="val" id="valEnemy">—</span></div>
+      <div class="objRow"><span class="lbl">ISS Asherah</span><span class="bar ally"><i id="barAlly"></i></span><span class="val" id="valAlly">—</span></div>
+      <div class="objRow"><span class="lbl">Civilization</span><span class="bar city"><i id="barCity"></i></span><span class="val" id="valCity">—</span></div>
+    </div>
+
+    <div id="announce"></div>
+    <div id="statusLine"></div>
+
+    <div id="log"></div>
+
+    <div id="formationTag">FORMATION — WEDGE</div>
+
+    <div id="commandBar">
+      <div class="card" data-sel="0"><span class="key">1</span><div class="nm">Interceptors</div><div class="ct" id="ctInt">0</div></div>
+      <div class="card" data-sel="1"><span class="key">2</span><div class="nm">Frigates</div><div class="ct" id="ctFrig">0</div></div>
+      <div class="card" data-sel="2"><span class="key">3</span><div class="nm">Capitals</div><div class="ct" id="ctCap">0</div></div>
+      <div class="card" data-sel="3"><span class="key">A</span><div class="nm">All Hands</div><div class="ct">ALL</div></div>
+      <div class="card ability" id="abFocus"><span class="key">T</span><div class="nm">Focus Fire</div><div class="ct"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/><circle cx="16" cy="16" r="2"/></svg></div></div>
+      <div class="card ability" id="abVolley"><span class="key">V</span><div class="nm">Broadside</div><div class="ct"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 27V5l7-3 7 3v22l-7 3zM4 9H0m4 7H0m4 7H0M28 9h4m-4 7h4m-4 7h4M12 10h8m-8 6h8m-8 6h8"/></svg></div><span class="cd" id="cdVolley"></span><span class="abilityTimer" id="timerVolley">READY</span></div>
+      <div class="card ability" id="abLance"><span class="key">R</span><div class="nm">Orbital Lance</div><div class="ct"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M27 3 8 22m9-20L5 17m24-2L15 29M25 3h4v4"/><circle cx="8" cy="24" r="4"/></svg></div><span class="cd" id="cdLance"></span><span class="abilityTimer" id="timerLance">READY</span></div>
+    </div>
+
+    <div id="radarWrap" class="panel">
+      <canvas id="radar" width="168" height="168"></canvas>
+      <div class="radarLbl">Theater Radar</div>
+    </div>
+
+    <div id="hint">
+      <b>DRAG</b> orbit · <b>CLICK</b> order fleet · <b>SCROLL</b> zoom<br>
+      <b>G</b> ground ⇄ fleet · <b>C</b> cinematic · <b>4</b> follow flagship<br>
+      <b>F</b> formation · <b>1-3</b> select class · <b>R/V/T</b> abilities<br>
+      <b>+</b>/<b>−</b> time scale · <b>P</b> pause · <b>ESC</b> command view
+    </div>
+
+    <div id="sandboxPanel" class="panel">
+      <div class="sbTitle">Sandbox Staging</div>
+      <div class="sbGrid">
+        <button class="sbBtn" data-summon="0,int">ALLY +30 jets</button>
+        <button class="sbBtn red" data-summon="1,int">ENEMY +30 jets</button>
+        <button class="sbBtn" data-summon="0,frig">ALLY +10 frigs</button>
+        <button class="sbBtn red" data-summon="1,frig">ENEMY +10 frigs</button>
+        <button class="sbBtn" data-summon="0,cap">ALLY escort</button>
+        <button class="sbBtn red" data-summon="1,cap">ENEMY escort</button>
+        <button class="sbBtn gold wide" data-break="1">☠ Trigger capital break-apart</button>
+        <button class="sbBtn gold wide" data-break="0">☄ Break an ally capital</button>
       </div>
-    </header>
-    <section id="setup" aria-labelledby="setup-title">
-      <div class="container">
-        <h2 id="setup-title">Set up your project</h2>
-        <ol class="checklist" role="list">
-          <li>
-            <label><input type="checkbox"> <span><strong>Add your project details</strong><span>Replace the example name and purpose, then set the page title and theme color.</span></span></label>
-          </li>
-          <li>
-            <label><input type="checkbox"> <span><strong>Preview and validate</strong><span>Check the page at narrow and wide widths, then run the Python validation suite.</span></span></label>
-          </li>
-          <li>
-            <label><input type="checkbox"> <span><strong>Publish and verify</strong><span>Select GitHub Actions in Settings → Pages, then open the deployment URL.</span></span></label>
-          </li>
-        </ol>
-        <p class="progress" aria-live="polite"></p>
-      </div>
-    </section>
-  </main>
+    </div>
+  </div>
+
+  <div id="paused">Paused</div>
+
+  <div id="titleScreen" class="overlay">
+    <div class="kicker">A celestial warfare experience</div>
+    <h1>The Heavens<br>Are At War</h1>
+    <div class="sub">Mountaintop Observatory · Overlooking the last free civilization</div>
+    <div class="flavor">“From the dome we watched the angelic fleet form up against the Host. When the first capital ship came apart above the city, the sky itself rained fire for eleven minutes.”</div>
+    <div class="btnRow">
+      <button class="btn" id="btnBattle">Begin Battle</button>
+      <button class="btn alt" id="btnSandbox">Sandbox</button>
+    </div>
+    <div class="controlsCard">
+      <b>1 / 2 / 3</b><span>Select interceptor / frigate / capital wing</span>
+      <b>Click sky</b><span>Order selected wings to that point</span>
+      <b>F</b><span>Cycle formations — wedge, sphere, line, box</span>
+      <b>R / V / T</b><span>Orbital lance · broadside volley · focus fire</span>
+      <b>G</b><span>Seamless ground ⇄ fleet command camera</span>
+      <b>C</b><span>Cinematic director · drag to take control</span>
+      <b>+ / −</b><span>Time scale (also P to pause)</span>
+    </div>
+    <div id="loadTag">Initializing theater…</div>
+  </div>
+
+  <div id="resultScreen" class="overlay hidden">
+    <h2 id="resultTitle" class="win">Victory</h2>
+    <div id="resultReason">The Adversary is broken</div>
+    <div id="resultStats"></div>
+    <div class="btnRow">
+      <button class="btn" id="btnRestart">Fight Again</button>
+      <button class="btn ghost" id="btnSandbox2">Keep Watching · Sandbox</button>
+    </div>
+  </div>
+</div>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/" } }
+</script>
+<section id="runtimeRecovery" hidden role="alert" aria-labelledby="recoveryTitle"><div><span>OBSERVATORY / RENDERER INTERRUPTED</span><h2 id="recoveryTitle">The watch cannot continue.</h2><p id="recoveryMessage"></p><button id="reloadRenderer">Reload renderer</button></div></section>
+<noscript>This experience requires JavaScript and WebGL. All game assets are local.</noscript>
+<script type="module" src="./src/boot.js"></script>
 </body>
 </html>

@@ -1,0 +1,130 @@
+
+> heavens@1.0.0 test
+> npm run check && npm run test:unit && node scripts/qa.mjs
+
+
+> heavens@1.0.0 check
+> node scripts/check.mjs
+
+Static check: 25 JavaScript modules; 0 failures.
+
+> heavens@1.0.0 test:unit
+> node --test tests/unit.test.mjs
+
+TAP version 13
+# Subtest: sector directions and boundary wrap are stable
+ok 1 - sector directions and boundary wrap are stable
+  ---
+  duration_ms: 1.441576
+  ...
+# Subtest: measured wreckage removes infrastructure only in its first sector, with conserved overflow
+ok 2 - measured wreckage removes infrastructure only in its first sector, with conserved overflow
+  ---
+  duration_ms: 0.802595
+  ...
+# Subtest: unlocated bombardment is distributed, malformed damage rejected and journal bounded/reset
+ok 3 - unlocated bombardment is distributed, malformed damage rejected and journal bounded/reset
+  ---
+  duration_ms: 1.335576
+  ...
+# Subtest: triangle sampler matches known planes, triangle diagonal and clamps bounds
+ok 4 - triangle sampler matches known planes, triangle diagonal and clamps bounds
+  ---
+  duration_ms: 0.273254
+  ...
+# Subtest: preferences default to quarter mix, round-trip, clamp and reject unsupported schema
+ok 5 - preferences default to quarter mix, round-trip, clamp and reject unsupported schema
+  ---
+  duration_ms: 1.209786
+  ...
+# Subtest: denied/quota storage applies session settings without throwing
+ok 6 - denied/quota storage applies session settings without throwing
+  ---
+  duration_ms: 0.214979
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 84.008239
+[test] loading…
+[test] game ready
+[test] after start: {"phase":"running","mode":"battle","ints":84,"frigs":26}
+[test] shot: 02-observatory
+[test] after G: command
+[test] shot: 03-command
+[test] anchor moved 1519u
+[test] lance cooldown active: 30
+[test] shot: 04-cinematic
+[test] shot: 05-city
+[test] city: {"buildings":450,"hasColor":true,"emissive":3.2}
+[test] === driving battle to victory ===
+[test] t=43 city=1000 eFlag=12000 pFlag=11500 e=190 p=110 running
+[test] t=57 city=1000 eFlag=12000 pFlag=11500 e=190 p=110 running
+[test] t=71 city=1000 eFlag=12000 pFlag=11500 e=172 p=163 running
+[test] t=85 city=1000 eFlag=12000 pFlag=11500 e=94 p=156 running
+[test] t=99 city=1000 eFlag=12000 pFlag=11500 e=129 p=83 running
+[test] t=113 city=997 eFlag=12000 pFlag=11500 e=107 p=69 running
+[test] t=127 city=991 eFlag=12000 pFlag=11500 e=98 p=69 running
+[test] t=141 city=764 eFlag=9516 pFlag=7784 e=95 p=125 running
+[test] t=155 city=764 eFlag=632 pFlag=7784 e=81 p=119 running
+[test] t=169 city=764 eFlag=0 pFlag=7784 e=81 p=119 running
+[test] t=183 city=764 eFlag=0 pFlag=7784 e=86 p=101 victory
+[test] samples: [{"t":43,"city":1000,"eF":12000,"pF":11500,"e":190,"p":110,"ph":"running"},{"t":57,"city":1000,"eF":12000,"pF":11500,"e":190,"p":110,"ph":"running"},{"t":71,"city":1000,"eF":12000,"pF":11500,"e":172,"p":163,"ph":"running"}] … [{"t":169,"city":765,"eF":0,"pF":7785,"e":81,"p":119,"ph":"running"},{"t":183,"city":765,"eF":0,"pF":7785,"e":86,"p":101,"ph":"victory"}]
+[test] battle ended: victory
+[test] shot: 06-victory
+[test] === verifying defeat path (fleet retreats, city falls) ===
+[test] retreat t=14 city=1000 eFlag=12000 pFlag=11500 running
+[test] retreat t=83 city=1000 eFlag=12000 pFlag=11500 running
+[test] retreat t=154 city=450 eFlag=12000 pFlag=11500 running
+[test] retreat battle ended: defeat
+[test] shot: 07-defeat-end
+[test] === sandbox break-apart cascade ===
+[test] shot: 08-fracture
+[test] debris after breakup: 367
+[test] shot: 09-breakup
+[test] debris during reentry: 367
+[test] shot: 10-reentry
+[test] shot: 11-cascade-over-city
+[test] debris after long reentry: 269
+[test] ==== RESULT ====
+[test] PASS — battle start, orders, formations, abilities, cameras, victory, defeat, sandbox and the debris cascade all verified
+[observatory] physical station and ground camera clear the generated terrain {
+  base: 953.6772171020507,
+  ground: 951.6772171020507,
+  camera: 1036.6722196015999,
+  cameraGround: 910.3278644153971
+}
+[observatory] preferences persisted; range ownership and modal/pause restoration verified {
+  quality: { setting: 'low', pixelRatio: 0.75, bloom: false },
+  motion: true
+}
+[observatory] physics -> ground collision -> localized evidence {
+  count: 1,
+  hp: 997.7826750968023,
+  sum: 997.7826750968022,
+  sectors: [ 0.9866960505808143, 1, 1, 1, 1, 1 ]
+}
+[observatory] localized loss, visible blackout, live record, inspection/return and quiet mode verified {
+  before: 997.7826750968023,
+  outside: 997.7826750968023,
+  hp: 751.7973871945012,
+  sum: 751.7973871945012,
+  sectors: [ 0, 0.5107843231670078, 1, 1, 1, 1 ],
+  colorMin: 0.03774478659033775,
+  colorMax: 1.2570598125457764,
+  events: [ 'grid', 'grid', 'grid', 'grid', 'grid', 'watch' ]
+}
+[observatory] restart clears scheduled effects { queued: 14, remaining: 0, hp: 1000 }
+[observatory] terrain actual-vertex agreement and measured CPU timings (software runtime, not FPS) {
+  maxError: 0.0000456792999159461,
+  sampled: { ms: 4.300000000745058, sink: 1104816.634883162 },
+  analytic: { ms: 27.90000000037253, sink: 1103968.0659344434 }
+}
+[observatory] production emissive material pixel test { lit: 44786, dark: 53, ratio: 0.0011834055285133748 }
+[observatory] WebGL context recovery UI and retained settings verified 
+[observatory] PASS No browser errors. All new production paths verified.

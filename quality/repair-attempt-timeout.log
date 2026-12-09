@@ -1,0 +1,107 @@
+
+> heavens@1.0.0 test
+> npm run check && npm run test:unit && node scripts/qa.mjs
+
+
+> heavens@1.0.0 check
+> node scripts/check.mjs
+
+Static check: 25 JavaScript modules; 0 failures.
+
+> heavens@1.0.0 test:unit
+> node --test tests/unit.test.mjs
+
+TAP version 13
+# Subtest: sector directions and boundary wrap are stable
+ok 1 - sector directions and boundary wrap are stable
+  ---
+  duration_ms: 1.226381
+  ...
+# Subtest: measured wreckage removes infrastructure only in its first sector, with conserved overflow
+ok 2 - measured wreckage removes infrastructure only in its first sector, with conserved overflow
+  ---
+  duration_ms: 0.778673
+  ...
+# Subtest: unlocated bombardment is distributed, malformed damage rejected and journal bounded/reset
+ok 3 - unlocated bombardment is distributed, malformed damage rejected and journal bounded/reset
+  ---
+  duration_ms: 1.284366
+  ...
+# Subtest: triangle sampler matches known planes, triangle diagonal and clamps bounds
+ok 4 - triangle sampler matches known planes, triangle diagonal and clamps bounds
+  ---
+  duration_ms: 0.29256
+  ...
+# Subtest: preferences default to quarter mix, round-trip, clamp and reject unsupported schema
+ok 5 - preferences default to quarter mix, round-trip, clamp and reject unsupported schema
+  ---
+  duration_ms: 0.93002
+  ...
+# Subtest: denied/quota storage applies session settings without throwing
+ok 6 - denied/quota storage applies session settings without throwing
+  ---
+  duration_ms: 0.197968
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 74.976195
+[test] loading…
+[test] game ready
+[test] after start: {"phase":"running","mode":"battle","ints":84,"frigs":26}
+[test] shot: 02-observatory
+[test] after G: command
+[test] shot: 03-command
+[test] anchor moved 1519u
+[test] lance cooldown active: 30
+[test] shot: 04-cinematic
+[test] shot: 05-city
+[test] city: {"buildings":450,"hasColor":true,"emissive":3.2}
+[test] === driving battle to victory ===
+[test] t=43 city=1000 eFlag=12000 pFlag=11500 e=190 p=110 running
+[test] t=57 city=1000 eFlag=12000 pFlag=11500 e=190 p=110 running
+[test] t=71 city=1000 eFlag=12000 pFlag=11500 e=173 p=163 running
+[test] t=85 city=1000 eFlag=12000 pFlag=11500 e=88 p=161 running
+[test] t=99 city=1000 eFlag=12000 pFlag=11500 e=127 p=96 running
+[test] t=113 city=997 eFlag=12000 pFlag=11500 e=120 p=77 running
+[test] t=127 city=994 eFlag=12000 pFlag=11500 e=104 p=77 running
+[test] t=141 city=813 eFlag=8586 pFlag=8308 e=104 p=135 running
+[test] t=155 city=813 eFlag=0 pFlag=8308 e=81 p=108 running
+[test] t=169 city=813 eFlag=0 pFlag=8308 e=72 p=106 running
+[test] t=183 city=813 eFlag=0 pFlag=8308 e=101 p=106 victory
+[test] samples: [{"t":43,"city":1000,"eF":12000,"pF":11500,"e":190,"p":110,"ph":"running"},{"t":57,"city":1000,"eF":12000,"pF":11500,"e":190,"p":110,"ph":"running"},{"t":71,"city":1000,"eF":12000,"pF":11500,"e":173,"p":163,"ph":"running"}] … [{"t":169,"city":814,"eF":0,"pF":8308,"e":72,"p":106,"ph":"running"},{"t":183,"city":814,"eF":0,"pF":8308,"e":101,"p":106,"ph":"victory"}]
+[test] battle ended: victory
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+page.screenshot: Timeout 30000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+    at shot (/home/user/heavens/playtest.mjs:24:75)
+    at async file:///home/user/heavens/playtest.mjs:140:3 {
+  log: [
+    '  - taking page screenshot',
+    '  - waiting for fonts to load...',
+    '  - fonts loaded'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v20.20.2
+file:///home/user/heavens/scripts/qa.mjs:5
+ await fs.writeFile(dir+script.split('/').pop()+'.log',output.data);if(output.code)throw Error(script+' failed with '+output.code);
+                                                                                         ^
+
+Error: playtest.mjs failed with 1
+    at file:///home/user/heavens/scripts/qa.mjs:5:90
+
+Node.js v20.20.2

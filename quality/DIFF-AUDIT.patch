@@ -1,0 +1,512 @@
+--- baseline/index.html
++++ current/index.html
+@@ -164,6 +164,7 @@
+   #paused.on { display: flex; }
+ </style>
+ <link rel="stylesheet" href="./finish-ui.css">
++<link rel="stylesheet" href="./observatory.css">
+ </head>
+ <body>
+ <div id="app">
+@@ -261,6 +262,8 @@
+ <script type="importmap">
+ { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/" } }
+ </script>
+-<script type="module" src="./src/main.js"></script>
++<section id="runtimeRecovery" hidden role="alert" aria-labelledby="recoveryTitle"><div><span>OBSERVATORY / RENDERER INTERRUPTED</span><h2 id="recoveryTitle">The watch cannot continue.</h2><p id="recoveryMessage"></p><button id="reloadRenderer">Reload renderer</button></div></section>
++<noscript>This experience requires JavaScript and WebGL. All game assets are local.</noscript>
++<script type="module" src="./src/boot.js"></script>
+ </body>
+ </html>
+--- baseline/package.json
++++ current/package.json
+@@ -6,13 +6,19 @@
+     "lib": "lib"
+   },
+   "scripts": {
+-    "test": "echo \"Error: no test specified\" && exit 1"
++    "start": "node scripts/serve.mjs",
++    "check": "node scripts/check.mjs",
++    "test:unit": "node --test tests/unit.test.mjs",
++    "test": "npm run check && npm run test:unit && node scripts/qa.mjs",
++    "build": "node scripts/build.mjs",
++    "test:release": "node scripts/release-check.mjs"
+   },
+   "keywords": [],
+   "author": "",
+   "license": "ISC",
+-  "description": "",
++  "description": "Local-first Three.js observatory fleet battle",
+   "dependencies": {
+     "playwright": "^1.65.2"
+-  }
++  },
++  "type": "module"
+ }
+--- baseline/playtest.mjs
++++ current/playtest.mjs
+@@ -2,8 +2,8 @@
+ import { chromium } from 'playwright';
+ import fs from 'fs';
+ 
+-const BASE = 'http://localhost:8765/';
+-const shots = '/home/user/heavens/shots';
++const BASE = process.env.BASE_URL || 'http://localhost:8765/';
++const shots = process.env.SHOTS_DIR || new URL('./shots/', import.meta.url).pathname;
+ fs.mkdirSync(shots, { recursive: true });
+ 
+ const errors = [];
+@@ -14,6 +14,8 @@
+   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+ });
+ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
++// Software-rendered screenshot readback can exceed the normal interaction timeout.
++page.setDefaultTimeout(120000);
+ page.on('pageerror', e => { errors.push('PAGEERROR: ' + e.message); log('PAGEERROR:', e.message); });
+ page.on('console', m => {
+   if (m.type() === 'error') { errors.push('CONSOLE: ' + m.text()); log('CONSOLE ERR:', m.text()); }
+--- baseline/refinement-check.mjs
++++ current/refinement-check.mjs
+@@ -2,7 +2,7 @@
+ const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+ const page=await browser.newPage({viewport:{width:1280,height:720}});page.setDefaultTimeout(120000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+-await page.goto('http://localhost:8765');await page.waitForFunction('window.__gameReady');
++await page.goto(process.env.BASE_URL || 'http://localhost:8765');await page.waitForFunction('window.__gameReady');
+ await page.click('#btnSandbox');
+ const audio=await page.evaluate(()=>{const a=__game.refs.audio;const initial=a.outputLevel();a.mute(true);a.mute(false);return {ready:a.ready,default:a.volume,output:initial,afterUnmute:a.outputLevel()};});
+ if(!audio.ready||audio.default!==.25||Math.abs(audio.output-.25)>.001||Math.abs(audio.afterUnmute-.25)>.001)errors.push('audio default failed');
+--- baseline/src/audio.js
++++ current/src/audio.js
+@@ -8,6 +8,9 @@
+   let windGain = null, rumbleGain = null, droneGain = null, tensionGain = null;
+   let padOscs = [], padFilter = null;
+   const lastPlay = {};
++  let activeVoices=0;
++  a.stats=()=>({activeVoices});
++  const forward=new THREE.Vector3();
+   let noiseBuf = null;
+ 
+   function rate(key, minMs) {
+@@ -20,6 +23,7 @@
+   a.init = function () {
+     if (a.ready) { if (ctx.state === 'suspended') ctx.resume(); return; }
+     const AC = window.AudioContext || window.webkitAudioContext;
++    if(!AC)throw new Error('Web Audio is not supported by this browser.');
+     ctx = new AC();
+     master = ctx.createGain(); master.gain.value = 0.85;
+     const comp = ctx.createDynamicsCompressor();
+@@ -127,12 +131,12 @@
+     const p = camera.position;
+     if (L.positionX) {
+       L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z;
+-      const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
++      const fwd = forward; camera.getWorldDirection(fwd);
+       L.forwardX.value = fwd.x; L.forwardY.value = fwd.y; L.forwardZ.value = fwd.z;
+       L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
+     } else if (L.setPosition) {
+       L.setPosition(p.x, p.y, p.z);
+-      const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
++      const fwd = forward; camera.getWorldDirection(fwd);
+       L.setOrientation(fwd.x, fwd.y, fwd.z, 0, 1, 0);
+     }
+     // intensity layers
+@@ -145,7 +149,7 @@
+ 
+   function panner(pos) {
+     const P = ctx.createPanner();
+-    P.panningModel = 'inverse';
++    P.panningModel = 'HRTF';
+     P.distanceModel = 'inverse';
+     P.refDistance = 220; P.rolloffFactor = 0.9; P.maxDistance = 30000;
+     if (P.positionX) { P.positionX.value = pos.x; P.positionY.value = pos.y; P.positionZ.value = pos.z; }
+@@ -171,7 +175,9 @@
+       o.connect(F); node = F;
+     }
+     node.connect(g);
+-    if (pos) g.connect(panner(pos)); else g.connect(sfxBus);
++    const spatial=pos?panner(pos):null;
++    g.connect(spatial||sfxBus);activeVoices++;
++    o.onended=()=>{o.disconnect();if(node!==o)node.disconnect();g.disconnect();spatial?.disconnect();activeVoices--;};
+     o.start(t); o.stop(t + dur + 0.05);
+   }
+ 
+@@ -187,7 +193,9 @@
+     g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.03, dur * 0.15));
+     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+     src.connect(F); F.connect(g);
+-    if (pos) g.connect(panner(pos)); else g.connect(sfxBus);
++    const spatial=pos?panner(pos):null;
++    g.connect(spatial||sfxBus);activeVoices++;
++    src.onended=()=>{src.disconnect();F.disconnect();g.disconnect();spatial?.disconnect();activeVoices--;};
+     src.start(t); src.stop(t + dur + 0.1);
+   }
+ 
+--- baseline/src/battle.js
++++ current/src/battle.js
+@@ -1,5 +1,6 @@
+ // battle.js — the playable battle: scenario, wave director, objectives, victory/defeat/sandbox
+ import * as THREE from 'three';
++import { createRecord } from './record.js';
+ import { clamp, lerp, rand, randRange, tmpV1, tmpV2 } from './util.js';
+ 
+ export function createBattle(deps) {
+@@ -25,6 +26,18 @@
+     enemyKills: 0,
+   };
+ 
++  battle.record = createRecord({cityMax:battle.cityMax,cx:world.WORLD.cityCenter.x,cz:world.WORLD.cityCenter.z});
++  // Simulation-owned, resettable effects. Pausing/restarting cannot leak wall-clock blasts.
++  const pendingEffects=[];
++  battle.pendingEffectCount=()=>pendingEffects.length;
++  battle.damageCity=(amount,position=null,cause='bombardment')=>{
++    if(!Number.isFinite(amount)||amount<=0)return 0;
++    const applied=Math.min(battle.cityHp,amount);
++    battle.cityHp=Math.max(0,battle.cityHp-applied);
++    battle.record.damage(applied,position,cause,battle.time);
++    battle.checkCityStep();return applied;
++  };
++
+   // pseudo-unit so enemy fleets attack the civilization
+   battle.cityPseudo = {
+     id: 'city', side: 0, cls: 1, isCity: true, alive: true,
+@@ -38,6 +51,11 @@
+ 
+   caps.onEvent = function (type, ship) {
+     const N = ship.name;
++    if(['deathStart','fracture','breakup','hullGone'].includes(type)) {
++      const titles={deathStart:'Core failure',fracture:'Hull fracture',breakup:'Breakup confirmed',hullGone:'Hull signal lost'};
++      const details={deathStart:'Capital remains in motion. Falling wreckage is still a threat.',fracture:'Hull sections separating. Keep the city below in view.',breakup:'Fragments released. Ground impact is not yet confirmed.',hullGone:'The hull is gone. Fragments may remain in the atmosphere.'};
++      battle.record.add('capital',N+' / '+titles[type],details[type],battle.time,ship.p);
++    }
+     switch (type) {
+       case 'deathStart':
+         if(ship.side===1)battle.enemyKills++;
+@@ -73,7 +91,7 @@
+       // wreckage damage scales with chunk size: fighter debris stings,
+       // capital-ship wreckage is catastrophic
+       const applied = Math.min(2, sz * sz * 0.15) * (1.0 + Math.random());
+-      battle.cityHp = Math.max(0, battle.cityHp - applied);
++      battle.damageCity(applied,p,'wreckage');
+       battle._cd = battle._cd || { units: 0, caps: 0, debris: 0 };
+       battle._cd.debris += applied;
+       battle.checkCityStep();
+@@ -85,6 +103,7 @@
+   };
+ 
+   function log(msg, kind = '') {
++    if(/WAVE|RESERVE|REINFORCEMENT/i.test(msg))battle.record.add('signal',msg,'Fleet command channel · live transmission',battle.time);
+     battle.events.unshift({ msg, kind, t: battle.time });
+     if (battle.events.length > 7) battle.events.pop();
+     if (ui) ui.log(msg, kind);
+@@ -103,7 +122,7 @@
+     }
+     if (target.isCity) {
+       const applied = dmg * 0.035;
+-      battle.cityHp = Math.max(0, battle.cityHp - applied);
++      battle.damageCity(applied,null,'bombardment');
+       const by = target && src && src.isCapital ? 'caps' : (src && src.isCity ? 'x' : 'units');
+       battle._cd = battle._cd || { units: 0, caps: 0, debris: 0 };
+       battle._cd[by] = (battle._cd[by] || 0) + applied;
+@@ -131,19 +150,7 @@
+     const step = Math.floor((1 - f) * 10);
+     if (step > battle.killedCityStep) {
+       battle.killedCityStep = step;
+-      // darken a slice of the city
+-      const inst = world.cityBuildings;
+-      if (inst && inst.instanceColor) {
+-        const n = inst.count;
+-        const from = Math.floor((step - 1) / 10 * n), to = Math.floor(step / 10 * n);
+-        const c = new THREE.Color();
+-        for (let i = Math.max(0, from); i < Math.min(n, to); i++) {
+-          const dim = 0.15 + rand() * 0.25;
+-          c.setRGB(dim, dim * 0.9, dim * 0.85);
+-          inst.setColorAt(i, c);
+-        }
+-        inst.instanceColor.needsUpdate = true;
+-      }
++      // Sector illumination now follows measured damage in battle.record, not instance order.
+       if (step >= 3 && step < 9 && battle.mode === 'battle') log(`⚠ CITY DISTRICT ${step}/10 TAKING HITS`, 'warn');
+       if (step >= 9 && battle.mode === 'battle') log('‼ CIVILIZATION CRITICAL', 'warn');
+     }
+@@ -151,6 +158,8 @@
+ 
+   // ---------- scenario ----------
+   function resetAll() {
++    pendingEffects.length=0;
++    battle.record.reset();
+     battle.enemyKills=0;
+     // units
+     for (const side of fleets.unitsBySide) for (const u of side) { u.alive = false; u.target = null; u.hp = u.maxHp; }
+@@ -237,6 +246,7 @@
+       audio.setIntensity(0.35);
+     }
+     battle.cityPseudo.alive = true;
++    battle.record.add('watch','Observatory watch opened',mode==='battle'?'Protect the city and ISS ASHERAH. Break THE ADVERSARY.':'Sandbox. Fleet and impact observations remain live.',0);
+   };
+ 
+   // ---------- orders & abilities ----------
+@@ -407,18 +417,20 @@
+         for (let i = 0; i < 14; i++) {
+           const a = rand() * Math.PI * 2, r = rand() * world.WORLD.cityRadius;
+           const p = world.WORLD.cityCenter.clone().add(new THREE.Vector3(Math.cos(a) * r, 20, Math.sin(a) * r));
+-          setTimeout(() => { fx.explosion(p, { scale: 2.2, sparks: 40 }); audio.explosion(p, 1.2); }, i * 260);
++          pendingEffects.push({at:battle.time+i*.26,p});
+         }
+         world.flash(1.6, 0xff9040);
+       }
+       if (battle.victoryAt > 0 && battle.time >= battle.victoryAt) {
+         battle.phase = 'victory';
++        battle.record.add('result','Host flagship destroyed','City infrastructure remaining: '+Math.round(battle.cityHp/battle.cityMax*100)+'%.',battle.time);
+         ui.showResult('victory', battle);
+         audio.result(true);
+         audio.setIntensity(0.15);
+       }
+       if (battle.defeatAt > 0 && battle.time >= battle.defeatAt) {
+         battle.phase = 'defeat';
++        battle.record.add('result','Watch ended',battle.defeatReason,battle.time);
+         ui.showResult('defeat', battle, battle.defeatReason);
+         audio.result(false);
+         audio.setIntensity(0.15);
+@@ -435,6 +447,7 @@
+       // still tick fx-driven announcements after end? keep ticking time
+     }
+     battle.time += dt;
++    for(let i=pendingEffects.length-1;i>=0;i--){const effect=pendingEffects[i];if(battle.time>=effect.at){fx.explosion(effect.p,{scale:2.2,sparks:40});audio.explosion(effect.p,1.2);pendingEffects.splice(i,1);}}
+ 
+     // cooldowns
+     cooldowns.lance = Math.max(0, cooldowns.lance - dt);
+--- baseline/src/camera.js
++++ current/src/camera.js
+@@ -23,7 +23,7 @@
+   const pivots = {
+     // mountaintop lookout: behind the dome, high on the southern ridge,
+     // framing the dome below, the city mid-frame, and the war in the sky above
+-    observatory: new THREE.Vector3(0, 1050, 1080),
++    observatory: new THREE.Vector3(world.observatory.position.x, world.observatory.position.y+80, world.observatory.position.z+180),
+     command: new THREE.Vector3(0, 1650, 950),
+   };
+   cam.debug = null; // {pos:{x,y,z}, look:{x,y,z}, fov} used by tests/cinematics
+@@ -47,7 +47,7 @@
+     if (cam._moved > 4) {
+       cam.yaw -= dx * 0.0042;
+       cam.pitch = clamp(cam.pitch + dy * 0.0032, cam.mode === 'observatory' ? -0.5 : -1.2, cam.mode === 'observatory' ? 0.9 : 1.25);
+-      if (cam.mode === 'cinematic') cam.setMode('command');
++      if (cam.mode === 'cinematic' || cam.mode === 'survey') cam.setMode('command');
+     }
+   };
+   const onUp = (e) => {
+@@ -76,7 +76,7 @@
+     e.preventDefault();
+     const f = Math.exp(e.deltaY * 0.0011);
+     cam.dist = clamp(cam.dist * f, cam.minDist(), cam.maxDist());
+-    if (cam.mode === 'cinematic') cam.setMode('command');
++    if (cam.mode === 'cinematic' || cam.mode === 'survey') cam.setMode('command');
+   };
+   dom.addEventListener('pointerdown', onDown);
+   window.addEventListener('pointermove', onMove);
+@@ -100,6 +100,11 @@
+       if (cam.pitch < 0.03) cam.pitch = 0.25;
+     }
+     if (cam.onModeChange) cam.onModeChange(m);
++  };
++
++  cam.survey=function(pos,look,fov=52){
++    cam._survey={pos:new THREE.Vector3(pos.x,pos.y,pos.z),look:new THREE.Vector3(look.x,look.y,look.z),fov};
++    cam.setMode('survey');
+   };
+ 
+   cam.toggleGround = function () {
+@@ -180,7 +185,9 @@
+       return;
+     }
+ 
+-    if (m === 'cinematic') {
++    if(m==='survey'&&cam._survey){
++      desiredPos.copy(cam._survey.pos);desiredLook.copy(cam._survey.look);desiredFov=cam._survey.fov;
++    } else if (m === 'cinematic') {
+       // forced feature shot when something is dying
+       let feature = cam.special;
+       if (!feature && battle) {
+--- baseline/src/main.js
++++ current/src/main.js
+@@ -16,8 +16,12 @@
+ import { createAudio } from './audio.js';
+ import { createUI } from './ui.js';
+ import { clamp } from './util.js';
++import { browserPreferences } from './preferences.js';
++import { createSession } from './session.js';
++import { createObservatory } from './observatory.js';
+ 
+ const canvas = document.getElementById('view');
++const preferences=browserPreferences();
+ 
+ // ---------- renderer ----------
+ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+@@ -78,9 +82,20 @@
+ let speed = 1;
+ let paused = false;
+ let simTime = 0;
++let modalWasPaused=false, contextLost=false;
++const session=createSession({audio,cam,renderer,composer,bloom,preferences,ui});
++let observatory;
++observatory=createObservatory({scene,world,battle,cam,preferences,
++  onSettings:patch=>{session.apply(patch);observatory?.settingsChanged();},
++  onModal:open=>{if(open){modalWasPaused=paused;paused=true;ui.setPaused(false);}else{paused=modalWasPaused;ui.setPaused(paused);}}
++});
++canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;paused=true;audio.mute(true);window.dispatchEvent(new Event('heavens:context-lost'));});
++
+ 
+ function startGame(mode) {
+-  audio.init();
++  try{audio.init();}catch(error){console.warn('Audio unavailable; continuing silently.',error);}
++  ui.setPaused(false);
++  document.body.classList.toggle('sandbox-session',mode==='sandbox');
+   battle.start(mode);
+   ui.showHUD(mode);
+   state = 'playing';
+@@ -100,10 +115,17 @@
+ const held = new Set();
+ window.addEventListener('keydown', (e) => {
+   if (e.repeat) return;
++  // Focused forms and the modal own their keys; Arrow/Home/End remain native range/select input.
++  if(e.target instanceof Element&&e.target.closest('input,select,textarea,[contenteditable=true],dialog'))return;
++  if(observatory.modalOpen||contextLost)return;
+   const k = e.key.toLowerCase();
+   held.add(k);
+   if (state !== 'playing') return;
+   switch (k) {
++    case '?': observatory.openManual();break;
++    case 'h': session.apply({quiet:!preferences.value.quiet});break;
++    case 'o': observatory.toggleRecord();break;
++    case '5': observatory.inspectCity();break;
+     case '1': battle.selectClass(0); break;
+     case '2': battle.selectClass(1); break;
+     case '3': battle.selectClass(2); break;
+@@ -139,10 +161,6 @@
+ // ---------- loop ----------
+ const clock = new THREE.Clock();
+ let frameCount = 0;
+-let frameEMA = 1/60, qualityFrames = 0;
+-const maxDPR = Math.min(devicePixelRatio || 1, 1.75);
+-let qualityDPR = maxDPR;
+-
+ // deterministic sim advance (used by the test harness to fast-forward)
+ function advanceSim(dt) {
+   simTime += dt;
+@@ -151,20 +169,15 @@
+   caps.update(dt, simTime);
+   fx.update(dt, simTime);
+   world.update(dt, simTime);
++  observatory.updateVisuals(simTime);
+ }
+ 
+ function tick() {
+   requestAnimationFrame(tick);
++  if(contextLost)return;
+   const elapsed = clock.getDelta();
+   const rawDt = Math.min(0.05, elapsed);
+-  if (!document.hidden && elapsed < 1) {
+-    frameEMA += (elapsed-frameEMA)*0.025; qualityFrames++;
+-    if (qualityFrames > 180 && frameEMA > .028 && qualityDPR > .85) {
+-      qualityDPR = Math.max(.85, qualityDPR-.2);
+-      renderer.setPixelRatio(qualityDPR); composer.setPixelRatio(qualityDPR);
+-      qualityFrames=0;
+-    }
+-  }
++  session.updateQuality(elapsed);
+   const simDt = paused ? 0 : rawDt * speed;
+ 
+   if (simDt > 0) {
+@@ -191,8 +204,9 @@
+   // HUD
+   const status = state === 'playing' ? battle.status() : null;
+   if (status) status.speed = speed;
+-  ui.update(rawDt, status, { world, fleets, caps });
+-
++  ui.update(Math.min(elapsed,1), status, { world, fleets, caps });
++
++  observatory.updateUI(Math.min(elapsed,1));
+   composer.render();
+ 
+   frameCount++;
+@@ -224,26 +238,6 @@
+   debugView: (pos, look, fov) => {
+     cam.debug = pos ? { pos, look, fov: fov || 55 } : null;
+   },
+-  refs: { world, fx, fleets, caps, battle, cam, ui, camera, renderer, audio },
++  refs: { world, fx, fleets, caps, battle, cam, ui, camera, renderer, audio, preferences, session, observatory },
+ };
+ 
+-// Keyboard-accessible command cards and touch camera controls use existing handlers.
+-for (const el of document.querySelectorAll('.card')) {
+-  el.tabIndex=0;el.setAttribute('role','button');
+-  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();el.click();}});
+-}
+-const viewTools=document.createElement('div');viewTools.id='viewTools';
+-for(const [label,key] of [['Ground / Fleet','g'],['Director','c'],['Flagship','4'],['Formation','f'],['Pause','p']]){
+- const button=document.createElement('button');button.textContent=label;button.title=label+' ['+key.toUpperCase()+']';
+- button.addEventListener('click',()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key}));window.dispatchEvent(new KeyboardEvent('keyup',{key}));});viewTools.appendChild(button);
+-}
+-document.getElementById('hud').appendChild(viewTools);
+-
+-const soundControls=document.createElement('label');soundControls.id='soundControls';
+-soundControls.innerHTML='<span>MASTER <output id="volumeReadout">25%</output></span><input id="masterVolume" type="range" min="0" max="100" value="25" aria-label="Master volume">';
+-document.getElementById('app').appendChild(soundControls);
+-soundControls.querySelector('input').addEventListener('input',e=>{audio.setVolume(Number(e.target.value)/100);document.getElementById('volumeReadout').textContent=e.target.value+'%';});
+-
+-const stagingToggle=document.createElement('button');stagingToggle.id='stagingToggle';stagingToggle.textContent='SANDBOX STAGING +';stagingToggle.setAttribute('aria-expanded','false');
+-stagingToggle.addEventListener('click',()=>{const expanded=document.getElementById('sandboxPanel').classList.toggle('expanded');stagingToggle.setAttribute('aria-expanded',String(expanded));stagingToggle.textContent='SANDBOX STAGING '+(expanded?'−':'+');});
+-document.getElementById('sandboxPanel').prepend(stagingToggle);
+--- baseline/src/refinement.js
++++ current/src/refinement.js
+@@ -55,7 +55,7 @@
+     const value=Math.round(128+28*Math.sin(5*a+Math.sin(3*b))+17*Math.cos(9*b+2*Math.cos(4*a))+9*Math.sin(19*a+11*b));
+     const k=(y*128+x)*4;pixels.data[k]=pixels.data[k+1]=pixels.data[k+2]=value;pixels.data[k+3]=255;
+   }
+-  rockCtx.putImageData(pixels,0,0);const rockMap=new THREE.CanvasTexture(rock);rockMap.wrapS=rockMap.wrapT=THREE.RepeatWrapping;rockMap.repeat.set(48,48);rockMap.anisotropy=4;world.terrain.material.bumpMap=rockMap;world.terrain.material.bumpScale=5;
++  rockCtx.putImageData(pixels,0,0);const rockMap=new THREE.CanvasTexture(rock);rockMap.wrapS=rockMap.wrapT=THREE.RepeatWrapping;rockMap.repeat.set(16,16);rockMap.anisotropy=4;world.terrain.material.bumpMap=rockMap;world.terrain.material.bumpScale=.6;
+ 
+   const buildings=world.cityBuildings, mat=buildings.material;
+   // Keep windows on walls only, and retain a consistent storey scale on tall towers.
+@@ -68,6 +68,9 @@
+     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFacade;varying float vFloors;').replace('#include <emissivemap_fragment>',`#ifdef USE_EMISSIVEMAP
+       vec2 facadeUv=vEmissiveMapUv;facadeUv.y*=vFloors;
+       totalEmissiveRadiance*=texture2D(emissiveMap,facadeUv).rgb*vFacade*.65;
++      #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
++      totalEmissiveRadiance*=pow(clamp(vColor.r,0.,1.),1.8);
++      #endif
+       #endif`);
+   };
+   const roofMat=new THREE.MeshStandardMaterial({color:0x223644,roughness:.65,metalness:.35});
+--- baseline/src/world.js
++++ current/src/world.js
+@@ -1,5 +1,6 @@
+ // world.js — sky theater: stars, nebulae, planets, terrain, civilization, clouds, observatory
+ import * as THREE from 'three';
++import { createTerrainSampler } from './terrain-sampling.js';
+ import {
+   clamp, lerp, damp, fbm2, mulberry32, rand, randRange, smoothstep,
+   glowTexture, cloudTexture, nebulaTexture, planetTexture, ringTexture,
+@@ -455,6 +456,12 @@
+     return h;
+   };
+ 
++  world.analyticHeightAt=world.heightAt;
++  const groundPositions=terrain.geometry.attributes.position;
++  const groundHeights=new Float32Array(groundPositions.count);
++  for(let i=0;i<groundHeights.length;i++)groundHeights[i]=groundPositions.getY(i);
++  world.heightAt=createTerrainSampler(groundHeights,220,16000);
++
+   world.flash = function (strength, colorHex) {
+     world.flashStrength = Math.max(world.flashStrength, strength);
+     if (colorHex !== undefined) world.flashColor.set(colorHex);
+@@ -491,5 +498,8 @@
+     });
+   };
+ 
++  // Anchor the actual station to the generated ridge, rather than its old approximate altitude.
++  world.observatory.position.y=world.heightAt(world.observatory.position.x,world.observatory.position.z)+2;
++  WORLD.obsPeak.y=world.observatory.position.y+40;
+   return world;
+ }
